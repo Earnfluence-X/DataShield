@@ -1,0 +1,2180 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DataShield Scanner – Sensitive Data Discovery</title>
+<meta name="description" content="Privacy-first sensitive data scanner. All processing happens locally in your browser. No data ever leaves your machine.">
+<style>
+/* ===== CSS VARIABLES & THEMES ===== */
+:root {
+  --bg: #f0f4f8;
+  --surface: #ffffff;
+  --surface2: #f8fafc;
+  --surface3: #e2e8f0;
+  --border: #cbd5e1;
+  --text: #1e293b;
+  --text2: #475569;
+  --text3: #94a3b8;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --critical: #d32f2f;
+  --critical-bg: #fff5f5;
+  --critical-border: #fecaca;
+  --high: #f57c00;
+  --high-bg: #fff7ed;
+  --high-border: #fed7aa;
+  --medium: #d97706;
+  --medium-bg: #fffbeb;
+  --medium-border: #fde68a;
+  --low: #388e3c;
+  --low-bg: #f0fdf4;
+  --low-border: #bbf7d0;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.06);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.12);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --transition: 0.2s ease;
+}
+[data-theme="dark"] {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface2: #162032;
+  --surface3: #273449;
+  --border: #334155;
+  --text: #f1f5f9;
+  --text2: #94a3b8;
+  --text3: #64748b;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --critical: #ef5350;
+  --critical-bg: #1c0a0a;
+  --critical-border: #7f1d1d;
+  --high: #fb923c;
+  --high-bg: #1c1007;
+  --high-border: #7c2d12;
+  --medium: #fbbf24;
+  --medium-bg: #1c1505;
+  --medium-border: #78350f;
+  --low: #4ade80;
+  --low-bg: #052e16;
+  --low-border: #14532d;
+  --shadow: 0 1px 3px rgba(0,0,0,0.3), 0 4px 12px rgba(0,0,0,0.2);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.4);
+}
+
+/* ===== RESET & BASE ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  transition: background var(--transition), color var(--transition);
+  min-height: 100vh;
+}
+a { color: var(--accent); text-decoration: none; }
+button { cursor: pointer; font-family: inherit; }
+input, textarea, select { font-family: inherit; }
+
+/* ===== CONSENT OVERLAY ===== */
+#consent-overlay {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(8px);
+  display: flex; align-items: center; justify-content: center; padding: 1rem;
+}
+#consent-overlay.hidden { display: none; }
+.consent-box {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 2.5rem;
+  max-width: 540px; width: 100%;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border);
+}
+.consent-box h2 { font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem; }
+.consent-box .shield-icon { font-size: 3rem; margin-bottom: 1rem; }
+.consent-points { list-style: none; margin: 1.25rem 0; }
+.consent-points li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: flex-start; gap: 0.75rem;
+  font-size: 0.9rem; color: var(--text2);
+}
+.consent-points li:last-child { border-bottom: none; }
+.consent-points .icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 0.1rem; }
+.consent-check-row {
+  display: flex; align-items: flex-start; gap: 0.75rem;
+  margin: 1.5rem 0 1.25rem;
+  padding: 1rem;
+  background: var(--surface2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+.consent-check-row input[type="checkbox"] {
+  width: 18px; height: 18px; flex-shrink: 0; margin-top: 2px;
+  accent-color: var(--accent);
+}
+.consent-check-row label { font-size: 0.875rem; color: var(--text); font-weight: 500; }
+#consent-btn {
+  width: 100%; padding: 0.875rem;
+  background: var(--accent); color: #fff;
+  border: none; border-radius: var(--radius-sm);
+  font-size: 1rem; font-weight: 600;
+  transition: background var(--transition), opacity var(--transition);
+}
+#consent-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+#consent-btn:not(:disabled):hover { background: var(--accent-hover); }
+
+/* ===== HEADER ===== */
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: var(--shadow);
+}
+.header-inner {
+  max-width: 1400px; margin: 0 auto;
+  padding: 0.875rem 1.5rem;
+  display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+}
+.logo { display: flex; align-items: center; gap: 0.625rem; }
+.logo-icon { font-size: 1.5rem; }
+.logo h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
+.logo span { color: var(--accent); }
+.privacy-banner {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: linear-gradient(135deg, #dcfce7, #d1fae5);
+  border: 1px solid #86efac;
+  border-radius: 999px;
+  padding: 0.3rem 0.875rem;
+  font-size: 0.78rem; font-weight: 600; color: #166534;
+  flex-shrink: 0;
+}
+[data-theme="dark"] .privacy-banner {
+  background: linear-gradient(135deg, #052e16, #064e1f);
+  border-color: #166534; color: #4ade80;
+}
+.privacy-banner .dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #16a34a; animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.6;transform:scale(1.3)} }
+.header-actions { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
+.theme-btn {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 999px; padding: 0.4rem 0.875rem;
+  font-size: 0.82rem; font-weight: 600; color: var(--text2);
+  transition: all var(--transition);
+  display: flex; align-items: center; gap: 0.4rem;
+}
+.theme-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ===== MAIN LAYOUT ===== */
+.main-container {
+  max-width: 1400px; margin: 0 auto;
+  padding: 1.5rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .main-container { grid-template-columns: 1fr; }
+}
+
+/* ===== CARDS ===== */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.card-header {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 0.625rem;
+}
+.card-header h2 { font-size: 1rem; font-weight: 700; }
+.card-body { padding: 1.25rem; }
+
+/* ===== TAB NAV ===== */
+.tab-nav {
+  display: flex; gap: 0.25rem;
+  padding: 0.75rem 1.25rem 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.tab-btn {
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem; font-weight: 600;
+  background: transparent; border: none;
+  color: var(--text2);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: all var(--transition);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+.tab-btn:hover { color: var(--accent); }
+.tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); background: var(--surface2); }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ===== FILE UPLOAD ===== */
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-sm);
+  padding: 2rem 1rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all var(--transition);
+  background: var(--surface2);
+  position: relative;
+}
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color: var(--accent);
+  background: rgba(37,99,235,0.04);
+}
+.drop-zone input[type="file"] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+}
+.drop-icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+.drop-zone h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.25rem; }
+.drop-zone p { font-size: 0.8rem; color: var(--text3); }
+.supported-formats {
+  display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 1rem; justify-content: center;
+}
+.fmt-badge {
+  background: var(--surface3); color: var(--text2);
+  border-radius: 4px; padding: 0.15rem 0.5rem;
+  font-size: 0.72rem; font-weight: 600; font-family: monospace;
+}
+
+/* ===== FILE INFO ===== */
+.file-info {
+  display: none; margin-top: 1rem;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 0.875rem 1rem;
+}
+.file-info.show { display: flex; align-items: center; gap: 0.75rem; }
+.file-info-icon { font-size: 1.5rem; }
+.file-info-details { flex: 1; }
+.file-info-name { font-weight: 600; font-size: 0.9rem; word-break: break-all; }
+.file-info-size { font-size: 0.78rem; color: var(--text3); }
+.remove-file-btn {
+  background: none; border: none;
+  color: var(--text3); font-size: 1.1rem;
+  padding: 0.25rem; border-radius: 4px;
+  transition: color var(--transition);
+}
+.remove-file-btn:hover { color: var(--critical); }
+
+/* ===== FILE PREVIEW ===== */
+.file-preview-wrapper {
+  display: none; margin-top: 1rem;
+}
+.file-preview-wrapper.show { display: block; }
+.file-preview-label {
+  font-size: 0.78rem; font-weight: 600; color: var(--text3);
+  margin-bottom: 0.375rem; text-transform: uppercase; letter-spacing: 0.05em;
+}
+.file-preview {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1rem;
+  font-family: 'Courier New', monospace; font-size: 0.75rem;
+  color: var(--text2); max-height: 150px; overflow-y: auto;
+  white-space: pre-wrap; word-break: break-all;
+  line-height: 1.5;
+}
+
+/* ===== TEXTAREA ===== */
+.text-area-wrap { position: relative; }
+#paste-area {
+  width: 100%; min-height: 200px; max-height: 400px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 0.875rem 1rem;
+  color: var(--text); font-family: 'Courier New', monospace; font-size: 0.8rem;
+  resize: vertical; outline: none; transition: border-color var(--transition);
+  line-height: 1.6;
+}
+#paste-area:focus { border-color: var(--accent); }
+.char-count {
+  position: absolute; bottom: 0.5rem; right: 0.75rem;
+  font-size: 0.72rem; color: var(--text3);
+}
+.char-count.warn { color: var(--medium); }
+.char-count.danger { color: var(--critical); }
+
+/* ===== BUTTONS ===== */
+.btn {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.625rem 1.25rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem; font-weight: 600;
+  border: none; transition: all var(--transition);
+  white-space: nowrap;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(37,99,235,0.3); }
+.btn-secondary {
+  background: var(--surface2); color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+.btn-danger { background: var(--critical); color: #fff; }
+.btn-danger:hover { opacity: 0.9; }
+.btn-sm { padding: 0.4rem 0.875rem; font-size: 0.8rem; }
+.btn-icon { padding: 0.5rem; border-radius: var(--radius-sm); background: var(--surface2); border: 1px solid var(--border); color: var(--text2); }
+.btn-icon:hover { border-color: var(--accent); color: var(--accent); }
+
+.btn-row {
+  display: flex; gap: 0.75rem; flex-wrap: wrap;
+  margin-top: 1rem; align-items: center;
+}
+
+/* ===== PROGRESS ===== */
+.progress-wrap {
+  display: none; margin-top: 1rem;
+}
+.progress-wrap.show { display: block; }
+.progress-label {
+  display: flex; justify-content: space-between;
+  font-size: 0.8rem; color: var(--text2); margin-bottom: 0.375rem;
+}
+.progress-bar-bg {
+  background: var(--surface3); border-radius: 999px; height: 8px; overflow: hidden;
+}
+.progress-bar {
+  background: linear-gradient(90deg, var(--accent), #7c3aed);
+  height: 100%; border-radius: 999px;
+  transition: width 0.2s ease;
+  position: relative; overflow: hidden;
+}
+.progress-bar::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+  animation: shimmer 1.5s infinite;
+}
+@keyframes shimmer { from{transform:translateX(-100%)} to{transform:translateX(100%)} }
+.progress-status { font-size: 0.75rem; color: var(--text3); margin-top: 0.375rem; }
+
+/* ===== SUMMARY DASHBOARD ===== */
+.summary-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr);
+  gap: 0.875rem; margin-bottom: 1.25rem;
+}
+@media (max-width: 600px) { .summary-grid { grid-template-columns: 1fr 1fr; } }
+.stat-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 1rem;
+  text-align: center;
+  transition: all var(--transition);
+}
+.stat-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.stat-card .num {
+  font-size: 2rem; font-weight: 800; line-height: 1;
+  margin-bottom: 0.25rem;
+}
+.stat-card .label { font-size: 0.75rem; color: var(--text3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.stat-critical { border-top: 3px solid var(--critical); }
+.stat-critical .num { color: var(--critical); }
+.stat-high { border-top: 3px solid var(--high); }
+.stat-high .num { color: var(--high); }
+.stat-medium { border-top: 3px solid var(--medium); }
+.stat-medium .num { color: var(--medium); }
+.stat-low { border-top: 3px solid var(--low); }
+.stat-low .num { color: var(--low); }
+
+.category-stats {
+  display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem;
+}
+.cat-pill {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 999px; padding: 0.3rem 0.875rem;
+  font-size: 0.78rem; font-weight: 600; color: var(--text2);
+  display: flex; align-items: center; gap: 0.375rem;
+}
+.cat-pill .count {
+  background: var(--accent); color: #fff;
+  border-radius: 999px; padding: 0 0.4rem;
+  font-size: 0.7rem; min-width: 18px; text-align: center;
+}
+
+/* ===== ACCORDION ===== */
+.accordion { display: flex; flex-direction: column; gap: 0.625rem; }
+.accordion-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  transition: box-shadow var(--transition);
+}
+.accordion-item:hover { box-shadow: var(--shadow); }
+.accordion-header {
+  padding: 0.875rem 1rem;
+  display: flex; align-items: center; gap: 0.75rem;
+  cursor: pointer; user-select: none;
+  background: var(--surface2);
+  transition: background var(--transition);
+}
+.accordion-header:hover { background: var(--surface3); }
+.accordion-header.open { background: var(--surface3); }
+.accordion-icon { font-size: 1.25rem; flex-shrink: 0; }
+.accordion-title { font-weight: 700; font-size: 0.9rem; flex: 1; }
+.accordion-count {
+  background: var(--surface3); color: var(--text2);
+  border-radius: 999px; padding: 0.1rem 0.625rem;
+  font-size: 0.75rem; font-weight: 700;
+}
+.accordion-chevron {
+  color: var(--text3); font-size: 0.75rem;
+  transition: transform var(--transition);
+}
+.accordion-header.open .accordion-chevron { transform: rotate(180deg); }
+.accordion-body {
+  display: none; padding: 0.875rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.accordion-body.open { display: block; }
+
+/* ===== FINDING ITEMS ===== */
+.finding-item {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1rem; margin-bottom: 0.625rem;
+  animation: fadeIn 0.3s ease;
+  position: relative;
+}
+.finding-item:last-child { margin-bottom: 0; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+.finding-header { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.finding-type { font-weight: 700; font-size: 0.82rem; color: var(--text); }
+.finding-line {
+  font-size: 0.75rem; color: var(--text3);
+  background: var(--surface3); border-radius: 4px; padding: 0.1rem 0.4rem;
+  font-family: monospace;
+}
+.risk-badge {
+  border-radius: 4px; padding: 0.15rem 0.5rem;
+  font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+}
+.risk-critical { background: var(--critical-bg); color: var(--critical); border: 1px solid var(--critical-border); }
+.risk-high { background: var(--high-bg); color: var(--high); border: 1px solid var(--high-border); }
+.risk-medium { background: var(--medium-bg); color: var(--medium); border: 1px solid var(--medium-border); }
+.risk-low { background: var(--low-bg); color: var(--low); border: 1px solid var(--low-border); }
+.conf-badge {
+  border-radius: 4px; padding: 0.15rem 0.5rem;
+  font-size: 0.7rem; font-weight: 600;
+  background: var(--surface3); color: var(--text3);
+  border: 1px solid var(--border);
+}
+.finding-value {
+  font-family: 'Courier New', monospace; font-size: 0.82rem;
+  color: var(--accent); margin-bottom: 0.375rem;
+  word-break: break-all;
+}
+.finding-context {
+  font-family: 'Courier New', monospace; font-size: 0.75rem;
+  color: var(--text3); background: var(--surface3);
+  border-radius: 4px; padding: 0.25rem 0.5rem;
+  margin-bottom: 0.375rem;
+  word-break: break-all;
+}
+.finding-context mark {
+  background: rgba(251,191,36,0.3); color: inherit;
+  border-radius: 2px; padding: 0 2px;
+}
+.finding-remediation {
+  font-size: 0.78rem; color: var(--text2);
+  border-left: 3px solid var(--accent);
+  padding-left: 0.5rem; margin-top: 0.5rem;
+}
+.finding-check {
+  position: absolute; top: 0.75rem; right: 0.75rem;
+}
+.finding-check input[type="checkbox"] { accent-color: var(--accent); }
+
+/* ===== TABLE ===== */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+th {
+  background: var(--surface2); border-bottom: 2px solid var(--border);
+  padding: 0.625rem 0.875rem; text-align: left;
+  font-weight: 700; font-size: 0.75rem; color: var(--text2);
+  text-transform: uppercase; letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+td {
+  padding: 0.5rem 0.875rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text); vertical-align: top;
+}
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--surface2); }
+td.mono { font-family: 'Courier New', monospace; }
+.empty-state {
+  text-align: center; padding: 3rem 1rem; color: var(--text3);
+}
+.empty-state .empty-icon { font-size: 3rem; margin-bottom: 1rem; }
+.empty-state h3 { font-size: 1rem; margin-bottom: 0.5rem; color: var(--text2); }
+.empty-state p { font-size: 0.85rem; }
+
+/* ===== EXPORT ===== */
+.export-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.875rem;
+}
+.export-card {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 1.25rem;
+  text-align: center; cursor: pointer;
+  transition: all var(--transition);
+}
+.export-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+.export-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+.export-title { font-weight: 700; font-size: 0.875rem; margin-bottom: 0.25rem; }
+.export-desc { font-size: 0.75rem; color: var(--text3); }
+
+/* ===== REMEDIATION ===== */
+.remediation-list { list-style: none; }
+.remediation-list li {
+  display: flex; align-items: flex-start; gap: 0.75rem;
+  padding: 0.875rem 0; border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+.remediation-list li:last-child { border-bottom: none; }
+.rem-icon { font-size: 1.2rem; flex-shrink: 0; }
+.rem-action { font-weight: 600; margin-bottom: 0.25rem; }
+.rem-detail { font-size: 0.8rem; color: var(--text2); }
+
+/* ===== REDACTION PREVIEW ===== */
+.redact-controls {
+  display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;
+}
+.toggle-label {
+  display: flex; align-items: center; gap: 0.5rem;
+  font-size: 0.875rem; font-weight: 600; cursor: pointer;
+}
+.toggle-switch {
+  width: 40px; height: 22px; background: var(--surface3); border-radius: 999px;
+  position: relative; transition: background var(--transition);
+  flex-shrink: 0;
+}
+.toggle-switch::after {
+  content: ''; position: absolute; width: 16px; height: 16px;
+  background: #fff; border-radius: 50%; top: 3px; left: 3px;
+  transition: transform var(--transition); box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+input:checked + .toggle-switch { background: var(--accent); }
+input:checked + .toggle-switch::after { transform: translateX(18px); }
+.toggle-input { display: none; }
+.redact-preview-text {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 1rem;
+  font-family: 'Courier New', monospace; font-size: 0.78rem;
+  max-height: 300px; overflow-y: auto;
+  white-space: pre-wrap; word-break: break-all;
+  line-height: 1.6;
+}
+.redact-highlight { background: rgba(37,99,235,0.15); border-radius: 2px; }
+.redacted-text { background: #1e293b; color: #ef4444; border-radius: 2px; padding: 0 2px; font-weight: 700; }
+[data-theme="dark"] .redacted-text { background: #ef4444; color: #fff; }
+
+/* ===== ALERT ===== */
+.alert {
+  border-radius: var(--radius-sm); padding: 0.875rem 1rem;
+  font-size: 0.85rem; display: flex; align-items: flex-start; gap: 0.625rem;
+  margin-bottom: 1rem;
+}
+.alert-warn { background: var(--high-bg); border: 1px solid var(--high-border); color: var(--high); }
+.alert-danger { background: var(--critical-bg); border: 1px solid var(--critical-border); color: var(--critical); }
+.alert-success { background: var(--low-bg); border: 1px solid var(--low-border); color: var(--low); }
+.alert-info { background: rgba(37,99,235,0.08); border: 1px solid rgba(37,99,235,0.2); color: var(--accent); }
+
+/* ===== NO FINDINGS ===== */
+.no-findings {
+  text-align: center; padding: 2.5rem 1rem;
+  animation: fadeIn 0.4s ease;
+}
+.no-findings-icon { font-size: 3.5rem; margin-bottom: 1rem; }
+.no-findings h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--low); }
+.no-findings p { font-size: 0.85rem; color: var(--text2); max-width: 320px; margin: 0 auto; }
+
+/* ===== FOOTER ===== */
+footer {
+  background: var(--surface); border-top: 1px solid var(--border);
+  padding: 2rem 1.5rem; margin-top: 2rem;
+}
+.footer-inner { max-width: 1400px; margin: 0 auto; }
+.footer-box {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 1.25rem;
+  font-family: monospace; font-size: 0.75rem; color: var(--text3);
+  white-space: pre-wrap;
+}
+.footer-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.5rem; margin-top: 1.5rem;
+}
+.footer-col h4 { font-size: 0.8rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--text); }
+.footer-col p { font-size: 0.75rem; color: var(--text3); line-height: 1.7; }
+.footer-bottom {
+  margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border);
+  text-align: center; font-size: 0.75rem; color: var(--text3);
+}
+
+/* ===== MISC ===== */
+.divider { border: none; border-top: 1px solid var(--border); margin: 1.25rem 0; }
+.tag { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.72rem; font-weight: 600;
+  background: var(--surface3); border-radius: 4px; padding: 0.1rem 0.4rem; color: var(--text2); }
+.local-badge {
+  display: inline-flex; align-items: center; gap: 0.25rem;
+  font-size: 0.7rem; font-weight: 700; color: #166534;
+  background: #dcfce7; border: 1px solid #86efac; border-radius: 4px;
+  padding: 0.1rem 0.4rem;
+}
+[data-theme="dark"] .local-badge { background: #052e16; border-color: #166534; color: #4ade80; }
+.spinner {
+  display: inline-block; width: 14px; height: 14px;
+  border: 2px solid var(--surface3); border-top-color: var(--accent);
+  border-radius: 50%; animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.results-tabs .tab-panel { padding: 1.25rem; }
+.section-label {
+  font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--text3); margin-bottom: 0.75rem;
+}
+.scan-options {
+  display: flex; flex-wrap: wrap; gap: 0.5rem;
+  padding: 0.875rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface2);
+}
+.option-check {
+  display: flex; align-items: center; gap: 0.375rem;
+  font-size: 0.78rem; color: var(--text2); cursor: pointer;
+}
+.option-check input { accent-color: var(--accent); }
+</style>
+</head>
+<body>
+
+<!-- CONSENT OVERLAY -->
+<div id="consent-overlay">
+  <div class="consent-box">
+    <div class="shield-icon">🛡️</div>
+    <h2>DataShield Scanner</h2>
+    <p style="color:var(--text2);font-size:0.9rem;margin-top:0.25rem;">Privacy-first sensitive data discovery tool</p>
+    <ul class="consent-points">
+      <li><span class="icon">🔒</span><span><strong>100% Local Processing</strong> – All analysis happens in your browser. No data is ever uploaded or transmitted.</span></li>
+      <li><span class="icon">🚫</span><span><strong>No External Requests</strong> – This tool makes zero network requests during scanning. Verify in DevTools.</span></li>
+      <li><span class="icon">🗑️</span><span><strong>No Persistence</strong> – Results are stored in sessionStorage only and cleared when you close the tab.</span></li>
+      <li><span class="icon">✅</span><span><strong>Works Offline</strong> – Disconnect your internet and it still works perfectly.</span></li>
+      <li><span class="icon">⚠️</span><span><strong>You Are Responsible</strong> – Only scan files you have authorization to inspect. Follow your organization's data policies.</span></li>
+    </ul>
+    <div class="consent-check-row">
+      <input type="checkbox" id="consent-check" onchange="document.getElementById('consent-btn').disabled=!this.checked">
+      <label for="consent-check">I understand this tool scans for sensitive data, all processing is local, and I have authorization to scan these files.</label>
+    </div>
+    <button id="consent-btn" disabled onclick="acceptConsent()">🚀 Launch DataShield Scanner</button>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header role="banner">
+  <div class="header-inner">
+    <div class="logo">
+      <span class="logo-icon">🛡️</span>
+      <h1>Data<span>Shield</span> Scanner</h1>
+    </div>
+    <div class="privacy-banner" role="status" aria-label="Privacy status: all processing is local">
+      <div class="dot"></div>
+      🔒 LOCAL ONLY – No data leaves your browser
+    </div>
+    <div class="header-actions">
+      <span class="local-badge">⚡ OFFLINE CAPABLE</span>
+      <button class="theme-btn" onclick="toggleTheme()" aria-label="Toggle dark/light theme">
+        <span id="theme-icon">🌙</span> <span id="theme-label">Dark</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- MAIN -->
+<main class="main-container" role="main">
+  <!-- LEFT COLUMN: INPUT -->
+  <section aria-label="File Input and Configuration">
+    <!-- INPUT CARD -->
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div class="card-header">
+        <span>📁</span>
+        <h2>Input</h2>
+        <span class="local-badge" style="margin-left:auto;">🔒 LOCAL</span>
+      </div>
+      <div class="tab-nav">
+        <button class="tab-btn active" onclick="switchTab('upload','input-tabs')" aria-selected="true">📂 File Upload</button>
+        <button class="tab-btn" onclick="switchTab('paste','input-tabs')" aria-selected="false">📋 Paste Text</button>
+      </div>
+      <div id="input-tabs">
+        <!-- FILE UPLOAD TAB -->
+        <div id="tab-upload" class="tab-panel active">
+          <div class="card-body">
+            <div class="drop-zone" id="drop-zone" ondrop="handleDrop(event)" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" role="button" aria-label="Drop zone for file upload" tabindex="0">
+              <input type="file" id="file-input" accept=".txt,.csv,.json,.log,.js,.py,.java,.sql,.xml,.ts,.yml,.yaml,.env,.conf,.cfg,.ini" onchange="handleFileSelect(event)" aria-label="Select file to scan">
+              <div class="drop-icon">☁️</div>
+              <h3>Drop file here or click to browse</h3>
+              <p>Supported formats listed below. Max 50MB.</p>
+              <div class="supported-formats">
+                <span class="fmt-badge">.txt</span>
+                <span class="fmt-badge">.csv</span>
+                <span class="fmt-badge">.json</span>
+                <span class="fmt-badge">.log</span>
+                <span class="fmt-badge">.js</span>
+                <span class="fmt-badge">.py</span>
+                <span class="fmt-badge">.java</span>
+                <span class="fmt-badge">.sql</span>
+                <span class="fmt-badge">.xml</span>
+                <span class="fmt-badge">.env</span>
+                <span class="fmt-badge">.yml</span>
+              </div>
+            </div>
+            <div id="file-size-warning" class="alert alert-warn" style="display:none;margin-top:0.75rem;"></div>
+            <div class="file-info" id="file-info">
+              <span class="file-info-icon">📄</span>
+              <div class="file-info-details">
+                <div class="file-info-name" id="file-name"></div>
+                <div class="file-info-size" id="file-size"></div>
+              </div>
+              <button class="remove-file-btn" onclick="removeFile()" aria-label="Remove selected file" title="Remove file">✕</button>
+            </div>
+            <div class="file-preview-wrapper" id="file-preview-wrapper">
+              <div class="file-preview-label">Preview (first 10KB)</div>
+              <div class="file-preview" id="file-preview"></div>
+            </div>
+          </div>
+        </div>
+        <!-- PASTE TAB -->
+        <div id="tab-paste" class="tab-panel">
+          <div class="card-body">
+            <div class="text-area-wrap">
+              <textarea id="paste-area" placeholder="Paste your text, code, config files, logs, or CSV data here to scan for sensitive information..." aria-label="Text input for scanning" oninput="updateCharCount()"></textarea>
+              <span class="char-count" id="char-count">0 chars</span>
+            </div>
+            <div id="paste-warning" class="alert alert-warn" style="display:none;margin-top:0.5rem;"></div>
+          </div>
+        </div>
+      </div>
+      <!-- SCAN OPTIONS -->
+      <div class="scan-options" role="group" aria-label="Scan options">
+        <div class="section-label" style="width:100%;margin-bottom:0.25rem;">Detection Categories</div>
+        <label class="option-check"><input type="checkbox" id="opt-pii" checked> PII</label>
+        <label class="option-check"><input type="checkbox" id="opt-financial" checked> Financial</label>
+        <label class="option-check"><input type="checkbox" id="opt-secrets" checked> Secrets & Credentials</label>
+        <label class="option-check"><input type="checkbox" id="opt-health" checked> Health & Legal</label>
+        <label class="option-check"><input type="checkbox" id="opt-system" checked> System Info</label>
+        <label class="option-check"><input type="checkbox" id="opt-skiptest" checked> Skip test/example patterns</label>
+      </div>
+      <div class="card-body" style="border-top:1px solid var(--border);padding-top:1rem;">
+        <div class="btn-row">
+          <button class="btn btn-primary" id="scan-btn" onclick="startScan()" aria-label="Start scanning">
+            🔍 Scan Now
+          </button>
+          <button class="btn btn-secondary" onclick="loadSampleData()" aria-label="Load sample demo data">
+            🧪 Load Sample
+          </button>
+          <button class="btn btn-secondary" id="cancel-btn" onclick="cancelScan()" style="display:none;" aria-label="Cancel scan">
+            ✕ Cancel
+          </button>
+          <button class="btn btn-secondary" onclick="clearAll()" aria-label="Clear all data">
+            🗑️ Clear
+          </button>
+        </div>
+        <div class="progress-wrap" id="progress-wrap">
+          <div class="progress-label">
+            <span id="progress-text">Scanning...</span>
+            <span id="progress-pct">0%</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar" id="progress-bar" style="width:0%" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+          </div>
+          <div class="progress-status" id="progress-status" aria-live="polite">Initializing...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REMEDIATION CARD -->
+    <div class="card" id="remediation-card" style="display:none;">
+      <div class="card-header">
+        <span>🔧</span>
+        <h2>Remediation Actions</h2>
+      </div>
+      <div class="card-body">
+        <ul class="remediation-list" id="remediation-list"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT COLUMN: RESULTS -->
+  <section aria-label="Scan Results" aria-live="polite">
+    <div class="card results-tabs">
+      <div class="card-header">
+        <span>📊</span>
+        <h2>Results</h2>
+        <span id="results-badge" style="margin-left:auto;display:none;" class="risk-badge risk-critical"></span>
+      </div>
+
+      <!-- DEFAULT EMPTY STATE -->
+      <div id="results-empty" class="empty-state" style="padding:4rem 1rem;">
+        <div class="empty-icon">🔍</div>
+        <h3>Ready to Scan</h3>
+        <p>Upload a file or paste text, then click "Scan Now" to detect sensitive data. All processing happens locally in your browser.</p>
+      </div>
+
+      <!-- RESULTS CONTENT (hidden until scan) -->
+      <div id="results-content" style="display:none;">
+        <div class="tab-nav" id="results-tab-nav">
+          <button class="tab-btn active" onclick="switchTab('summary','results-tabs-inner')">📈 Summary</button>
+          <button class="tab-btn" onclick="switchTab('findings','results-tabs-inner')">🔎 Findings</button>
+          <button class="tab-btn" onclick="switchTab('table','results-tabs-inner')">📋 Table</button>
+          <button class="tab-btn" onclick="switchTab('redact','results-tabs-inner')">✂️ Redact</button>
+          <button class="tab-btn" onclick="switchTab('export','results-tabs-inner')">💾 Export</button>
+        </div>
+        <div id="results-tabs-inner">
+          <!-- SUMMARY TAB -->
+          <div id="tab-summary" class="tab-panel active">
+            <div style="padding:1.25rem;">
+              <div id="scan-meta" style="font-size:0.78rem;color:var(--text3);margin-bottom:1rem;"></div>
+              <div class="summary-grid">
+                <div class="stat-card stat-critical">
+                  <div class="num" id="stat-critical">0</div>
+                  <div class="label">🔴 Critical</div>
+                </div>
+                <div class="stat-card stat-high">
+                  <div class="num" id="stat-high">0</div>
+                  <div class="label">🟠 High</div>
+                </div>
+                <div class="stat-card stat-medium">
+                  <div class="num" id="stat-medium">0</div>
+                  <div class="label">🟡 Medium</div>
+                </div>
+                <div class="stat-card stat-low">
+                  <div class="num" id="stat-low">0</div>
+                  <div class="label">🟢 Low</div>
+                </div>
+              </div>
+              <div class="section-label">By Category</div>
+              <div class="category-stats" id="category-stats"></div>
+              <div class="section-label" style="margin-top:1rem;">Total Findings</div>
+              <div style="font-size:2.5rem;font-weight:800;color:var(--accent);" id="stat-total">0</div>
+              <div id="no-findings-msg" class="no-findings" style="display:none;">
+                <div class="no-findings-icon">✅</div>
+                <h3>No Sensitive Data Detected</h3>
+                <p>No patterns matched in the scanned content. Always review manually to confirm — automated tools may miss context-specific data.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- FINDINGS TAB -->
+          <div id="tab-findings" class="tab-panel">
+            <div style="padding:1.25rem;">
+              <div class="accordion" id="findings-accordion"></div>
+            </div>
+          </div>
+
+          <!-- TABLE TAB -->
+          <div id="tab-table" class="tab-panel">
+            <div style="padding:1.25rem;">
+              <div class="table-wrap">
+                <table id="findings-table" aria-label="Findings table">
+                  <thead>
+                    <tr>
+                      <th>Line</th>
+                      <th>Type</th>
+                      <th>Redacted Value</th>
+                      <th>Risk</th>
+                      <th>Confidence</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="table-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- REDACT TAB -->
+          <div id="tab-redact" class="tab-panel">
+            <div style="padding:1.25rem;">
+              <div class="redact-controls">
+                <label class="toggle-label">
+                  <input type="checkbox" class="toggle-input" id="redact-toggle" onchange="toggleRedactView()">
+                  <span class="toggle-switch"></span>
+                  Show Redacted
+                </label>
+                <button class="btn btn-sm btn-secondary" onclick="selectAllRedact()">☑ Select All</button>
+                <button class="btn btn-sm btn-secondary" onclick="selectNoneRedact()">☐ Select None</button>
+                <button class="btn btn-sm btn-primary" onclick="downloadRedacted()">⬇ Download Redacted File</button>
+              </div>
+              <div class="section-label">Select findings to redact:</div>
+              <div id="redact-checklist" style="max-height:200px;overflow-y:auto;margin-bottom:1rem;border:1px solid var(--border);border-radius:var(--radius-sm);padding:0.5rem;background:var(--surface2);"></div>
+              <div class="section-label">Preview:</div>
+              <div class="redact-preview-text" id="redact-preview"></div>
+            </div>
+          </div>
+
+          <!-- EXPORT TAB -->
+          <div id="tab-export" class="tab-panel">
+            <div style="padding:1.25rem;">
+              <div class="section-label">Export Options</div>
+              <div class="export-grid">
+                <div class="export-card" onclick="exportCopy()" role="button" tabindex="0" aria-label="Copy report to clipboard">
+                  <div class="export-icon">📋</div>
+                  <div class="export-title">Copy Report</div>
+                  <div class="export-desc">Plain text summary to clipboard</div>
+                </div>
+                <div class="export-card" onclick="exportCSV()" role="button" tabindex="0" aria-label="Export as CSV file">
+                  <div class="export-icon">📊</div>
+                  <div class="export-title">Export CSV</div>
+                  <div class="export-desc">Spreadsheet-compatible format</div>
+                </div>
+                <div class="export-card" onclick="exportJSON()" role="button" tabindex="0" aria-label="Export as JSON file">
+                  <div class="export-icon">🗂️</div>
+                  <div class="export-title">Export JSON</div>
+                  <div class="export-desc">Structured data with metadata</div>
+                </div>
+                <div class="export-card" onclick="downloadRedacted()" role="button" tabindex="0" aria-label="Download redacted file">
+                  <div class="export-icon">✂️</div>
+                  <div class="export-title">Redacted File</div>
+                  <div class="export-desc">File with sensitive data masked</div>
+                </div>
+              </div>
+              <div id="export-status" class="alert alert-success" style="display:none;margin-top:1rem;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- FOOTER -->
+<footer role="contentinfo">
+  <div class="footer-inner">
+    <div class="footer-box">┌─────────────────────────────────────────────────────────────────┐
+│ 🔒 All scanning happens locally. No data uploaded.              │
+│ ⚠️  This tool helps identify potential exposures.               │
+│    Always follow your organization's data handling policy.      │
+│ 📋 Compliance: PCI DSS v4.0, GDPR Article 32, HIPAA Security   │
+│    Rule – this tool assists with data discovery requirements.   │
+└─────────────────────────────────────────────────────────────────┘</div>
+    <div class="footer-grid">
+      <div class="footer-col">
+        <h4>🛡️ Privacy Guarantee</h4>
+        <p>Zero server communication. All regex processing runs in your browser's JavaScript engine. Verified: open DevTools → Network tab → see zero requests during scanning.</p>
+      </div>
+      <div class="footer-col">
+        <h4>⚖️ Compliance Context</h4>
+        <p>GDPR Article 32 requires appropriate technical measures for data security. PCI DSS v4.0 requires discovery of cardholder data. HIPAA Security Rule requires ePHI location.</p>
+      </div>
+      <div class="footer-col">
+        <h4>⚠️ Disclaimer</h4>
+        <p>This tool provides automated detection assistance. It may produce false positives or miss obfuscated data. Always supplement with manual review and professional security assessment.</p>
+      </div>
+      <div class="footer-col">
+        <h4>🔧 Detection Coverage</h4>
+        <p>PII · Financial · API Keys · Credentials · JWT · Private Keys · Database URLs · Health IDs · System Info · Network Data</p>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      DataShield Scanner · Single-file, client-side only · Hostable on GitHub Pages · No dependencies beyond vanilla JS
+    </div>
+  </div>
+</footer>
+
+<script>
+// ============================================================
+// DATASHIELD SCANNER – COMPLETE JAVASCRIPT ENGINE
+// All processing is local. No data leaves the browser.
+// ============================================================
+
+'use strict';
+
+// ===== GLOBAL STATE =====
+let currentFile = null;
+let currentText = '';
+let scanResults = [];
+let scanCancelled = false;
+let isScanning = false;
+let sourceLines = [];
+
+// ===== THEME =====
+function initTheme() {
+  const saved = localStorage.getItem('ds-theme') || 'light';
+  document.documentElement.setAttribute('data-theme', saved);
+  updateThemeUI(saved);
+}
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme');
+  const next = current === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('ds-theme', next);
+  updateThemeUI(next);
+}
+function updateThemeUI(theme) {
+  document.getElementById('theme-icon').textContent = theme === 'dark' ? '☀️' : '🌙';
+  document.getElementById('theme-label').textContent = theme === 'dark' ? 'Light' : 'Dark';
+}
+
+// ===== CONSENT =====
+function acceptConsent() {
+  sessionStorage.setItem('ds-consented', '1');
+  document.getElementById('consent-overlay').classList.add('hidden');
+}
+function checkConsent() {
+  if (sessionStorage.getItem('ds-consented') === '1') {
+    document.getElementById('consent-overlay').classList.add('hidden');
+  }
+}
+
+// ===== TABS =====
+function switchTab(id, groupId) {
+  const group = document.getElementById(groupId) || document.querySelector(`[id="${groupId}"]`);
+  const container = group || document;
+  container.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  container.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.remove('active');
+    b.setAttribute('aria-selected', 'false');
+  });
+  const panel = document.getElementById('tab-' + id);
+  if (panel) panel.classList.add('active');
+  event.target.classList.add('active');
+  event.target.setAttribute('aria-selected', 'true');
+}
+
+// ===== FILE HANDLING =====
+function handleDragOver(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.add('drag-over');
+}
+function handleDragLeave(e) {
+  document.getElementById('drop-zone').classList.remove('drag-over');
+}
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) processFile(file);
+}
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if (file) processFile(file);
+}
+function processFile(file) {
+  const LIMIT_WARN = 10 * 1024 * 1024;  // 10MB
+  const LIMIT_BLOCK = 50 * 1024 * 1024; // 50MB
+  const warnEl = document.getElementById('file-size-warning');
+  warnEl.style.display = 'none';
+
+  if (file.size > LIMIT_BLOCK) {
+    warnEl.innerHTML = '⛔ File too large (' + formatBytes(file.size) + '). Maximum is 50MB. Consider splitting the file or sampling a portion.';
+    warnEl.style.display = 'flex';
+    return;
+  }
+  if (file.size > LIMIT_WARN) {
+    warnEl.innerHTML = '⚠️ Large file (' + formatBytes(file.size) + '). Scanning may take a moment. Consider checking if you need the entire file.';
+    warnEl.style.display = 'flex';
+  }
+  currentFile = file;
+  document.getElementById('file-info').classList.add('show');
+  document.getElementById('file-name').textContent = file.name;
+  document.getElementById('file-size').textContent = formatBytes(file.size) + ' · ' + (file.type || 'text/plain');
+
+  // Preview first 10KB
+  const reader = new FileReader();
+  reader.onload = e => {
+    const preview = e.target.result;
+    document.getElementById('file-preview').textContent = preview;
+    document.getElementById('file-preview-wrapper').classList.add('show');
+  };
+  reader.readAsText(file.slice(0, 10240));
+}
+function removeFile() {
+  currentFile = null;
+  document.getElementById('file-info').classList.remove('show');
+  document.getElementById('file-preview-wrapper').classList.remove('show');
+  document.getElementById('file-input').value = '';
+  document.getElementById('file-size-warning').style.display = 'none';
+}
+function formatBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(1) + ' MB';
+}
+
+// ===== TEXT INPUT =====
+function updateCharCount() {
+  const val = document.getElementById('paste-area').value;
+  const len = val.length;
+  const el = document.getElementById('char-count');
+  const warn = document.getElementById('paste-warning');
+  el.textContent = len.toLocaleString() + ' chars';
+  el.className = 'char-count' + (len > 500000 ? ' danger' : len > 100000 ? ' warn' : '');
+  if (len > 1000000) {
+    warn.style.display = 'flex';
+    warn.textContent = '⚠️ Very large text. For best performance, consider pasting smaller sections.';
+  } else {
+    warn.style.display = 'none';
+  }
+}
+
+// ===== SAMPLE DATA =====
+function loadSampleData() {
+  const sample = `Customer Data Export – 2025-01-15
+Generated by: CRM System v4.2
+
+=== CUSTOMER RECORD ===
+Name: John Doe
+Email: john.doe@acmecorp.com
+Secondary Email: johndoe.personal@gmail.com
+Phone: +1 (555) 123-4567
+Alt Phone: 1-800-555-9876
+SSN: 123-45-6789
+DOB: 1985-04-22
+Passport: AB1234567
+Driver License: D123-4567-8901
+
+=== PAYMENT INFORMATION ===
+Credit Card (Visa): 4111-1111-1111-1111
+Credit Card (MC): 5500-0000-0000-0004
+Credit Card (Amex): 3714-496353-98431
+Exp Date: 12/28 CVV: 123
+Bank Account: 123456789012
+Routing Number: 021000021
+IBAN: GB82WEST12345698765432
+
+=== MEDICAL RECORD ===
+MRN: 78934521
+Patient ID: PAT-2025-00142
+Insurance ID: HIC-88827733
+
+=== API CONFIGURATION ===
+STRIPE_LIVE_KEY=sk_live_abc123def456ghi789jkl012mno
+STRIPE_TEST_KEY=sk_test_xyz987uvw654rst321
+AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
+AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+GITHUB_TOKEN=ghp_aBcDeFgHiJkLmNoPqRsTuVwXyZ1234567890
+SENDGRID_API_KEY=SG.aBcDeFgHiJkLmNoPqRsTuVwXyZ12345678901234567890
+GOOGLE_API_KEY=AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234567
+
+=== CREDENTIALS ===
+password=SuperSecret@123!
+passwd: admin123
+DB_PASSWORD="MyDB$ecret2025"
+"password": "hunter2"
+
+=== DATABASE CONNECTIONS ===
+postgresql://admin:supersecret@db.internal.company.com:5432/production_db
+mongodb://root:mongopass123@mongo.internal:27017/userdata
+mysql://dbuser:pass123@10.0.1.100:3306/customers
+
+=== TOKENS ===
+JWT: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c
+
+=== PRIVATE KEY ===
+-----BEGIN RSA PRIVATE KEY-----
+MIIEowIBAAKCAQEA2a2rwplBQLzHPZe5RJFnLCMRtGGrRGfz5wBBnBJMGkZB7q8o
+FAKE_KEY_DATA_FOR_TESTING_ONLY_NOT_REAL
+-----END RSA PRIVATE KEY-----
+
+=== NETWORK ===
+Internal Server IP: 10.0.1.45
+Dev Server: 172.16.254.1
+DMZ Host: 192.168.1.200
+Public IP: 8.8.8.8
+IPv6: 2001:db8::1
+MAC Address: 00:1A:2B:3C:4D:5E
+Server: server-01.internal.company.com
+File path: /etc/passwd
+Windows path: C:\\Windows\\System32\\config\\SAM
+
+=== NOTES ===
+This record contains sensitive PII. Handle per GDPR Article 9.
+test@example.com should be excluded (test domain)
+placeholder: YOUR_API_KEY_HERE should also be skipped`;
+
+  // Switch to paste tab
+  document.getElementById('tab-upload').classList.remove('active');
+  document.getElementById('tab-paste').classList.add('active');
+  document.querySelectorAll('#input-tabs .tab-btn')[0].classList.remove('active');
+  document.querySelectorAll('#input-tabs .tab-btn')[1].classList.add('active');
+  document.getElementById('paste-area').value = sample;
+  updateCharCount();
+}
+
+// ===== SCAN ENGINE =====
+async function startScan() {
+  if (isScanning) return;
+  scanCancelled = false;
+
+  // Get input text
+  let text = '';
+  let fileName = 'pasted-text';
+  const activeTab = document.querySelector('#input-tabs .tab-panel.active');
+
+  if (activeTab && activeTab.id === 'tab-upload') {
+    if (!currentFile) {
+      showAlert('Please select a file to scan.', 'warn');
+      return;
+    }
+    text = await readFileAsText(currentFile);
+    fileName = currentFile.name;
+  } else {
+    text = document.getElementById('paste-area').value;
+    if (!text.trim()) {
+      showAlert('Please paste some text to scan.', 'warn');
+      return;
+    }
+  }
+
+  currentText = text;
+  sourceLines = text.split('\n');
+  isScanning = true;
+  scanResults = [];
+
+  // UI setup
+  document.getElementById('scan-btn').disabled = true;
+  document.getElementById('cancel-btn').style.display = 'inline-flex';
+  document.getElementById('progress-wrap').classList.add('show');
+  setProgress(0, 'Initializing scanner...', '');
+  document.getElementById('results-empty').style.display = 'none';
+  document.getElementById('results-content').style.display = 'none';
+
+  const opts = {
+    pii: document.getElementById('opt-pii').checked,
+    financial: document.getElementById('opt-financial').checked,
+    secrets: document.getElementById('opt-secrets').checked,
+    health: document.getElementById('opt-health').checked,
+    system: document.getElementById('opt-system').checked,
+    skipTest: document.getElementById('opt-skiptest').checked
+  };
+
+  try {
+    const findings = await runDetectors(text, sourceLines, opts, fileName);
+    if (!scanCancelled) {
+      scanResults = findings;
+      sessionStorage.setItem('ds-results', JSON.stringify({ findings, fileName, scanDate: new Date().toISOString(), totalLines: sourceLines.length, chars: text.length }));
+      displayResults(findings, fileName, sourceLines.length, text.length);
+    }
+  } catch(err) {
+    showAlert('Error during scan: ' + err.message, 'danger');
+  } finally {
+    isScanning = false;
+    document.getElementById('scan-btn').disabled = false;
+    document.getElementById('cancel-btn').style.display = 'none';
+    document.getElementById('progress-wrap').classList.remove('show');
+  }
+}
+
+function cancelScan() {
+  scanCancelled = true;
+  isScanning = false;
+  document.getElementById('scan-btn').disabled = false;
+  document.getElementById('cancel-btn').style.display = 'none';
+  document.getElementById('progress-wrap').classList.remove('show');
+  showAlert('Scan cancelled.', 'warn');
+}
+
+function readFileAsText(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => resolve(e.target.result);
+    reader.onerror = () => reject(new Error('Could not read file. It may be binary or corrupted.'));
+    reader.readAsText(file);
+  });
+}
+
+function setProgress(pct, text, status) {
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-bar').setAttribute('aria-valuenow', pct);
+  document.getElementById('progress-pct').textContent = Math.round(pct) + '%';
+  if (text) document.getElementById('progress-text').textContent = text;
+  if (status !== undefined) document.getElementById('progress-status').textContent = status;
+}
+
+// Yield to browser periodically
+function yieldBrowser() {
+  return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+// ===== DETECTION ENGINE =====
+async function runDetectors(text, lines, opts, fileName) {
+  const findings = [];
+  const totalDetectors = (opts.pii ? 5 : 0) + (opts.financial ? 4 : 0) + (opts.secrets ? 6 : 0) + (opts.health ? 3 : 0) + (opts.system ? 4 : 0);
+  let done = 0;
+
+  async function runDet(name, fn, category) {
+    if (scanCancelled) return;
+    setProgress((done / totalDetectors) * 95, 'Scanning: ' + name, 'Processing ' + sourceLines.length + ' lines...');
+    await yieldBrowser();
+    const results = fn(text, lines, opts.skipTest);
+    results.forEach(r => { r.category = category; findings.push(r); });
+    done++;
+  }
+
+  if (opts.pii) {
+    await runDet('Emails', detectEmails, 'PII');
+    await runDet('Phone Numbers', detectPhones, 'PII');
+    await runDet('SSN', detectSSN, 'PII');
+    await runDet('IP Addresses', detectIPs, 'PII');
+    await runDet('MAC Addresses', detectMAC, 'PII');
+  }
+  if (opts.financial) {
+    await runDet('Credit Cards', detectCreditCards, 'Financial');
+    await runDet('Bank Accounts', detectBankAccounts, 'Financial');
+    await runDet('Routing Numbers', detectRoutingNumbers, 'Financial');
+    await runDet('IBAN', detectIBAN, 'Financial');
+  }
+  if (opts.secrets) {
+    await runDet('API Keys', detectAPIKeys, 'Secrets');
+    await runDet('Passwords', detectPasswords, 'Secrets');
+    await runDet('JWT Tokens', detectJWT, 'Secrets');
+    await runDet('Private Keys', detectPrivateKeys, 'Secrets');
+    await runDet('Database URLs', detectDatabaseURLs, 'Secrets');
+    await runDet('Passport Numbers', detectPassports, 'Secrets');
+  }
+  if (opts.health) {
+    await runDet('Medical IDs', detectMedicalIDs, 'Health');
+  }
+  if (opts.system) {
+    await runDet('Internal IPs', detectInternalIPs, 'System');
+    await runDet('File Paths', detectFilePaths, 'System');
+  }
+
+  setProgress(100, 'Scan complete', 'Found ' + findings.length + ' potential issues');
+  return findings;
+}
+
+// ===== HELPER FUNCTIONS =====
+function getLineNumber(text, index) {
+  return text.substring(0, index).split('\n').length;
+}
+
+function getContext(text, start, end, contextLen = 30) {
+  const before = text.substring(Math.max(0, start - contextLen), start);
+  const match = text.substring(start, end);
+  const after = text.substring(end, Math.min(text.length, end + contextLen));
+  return { before, match, after };
+}
+
+function isTestContext(text, start, end, skipTest) {
+  if (!skipTest) return false;
+  const context = text.substring(Math.max(0, start - 50), Math.min(text.length, end + 50)).toLowerCase();
+  const testPatterns = ['test', 'example', 'sample', 'demo', 'placeholder', 'your_', '<your', 'dummy', 'fake', 'mock', 'xxx', '1234567890', 'abcdefg'];
+  return testPatterns.some(p => context.includes(p));
+}
+
+function createFinding(type, subtype, value, redacted, lineNum, context, risk, confidence, remediation) {
+  return { id: Math.random().toString(36).slice(2), type, subtype, value, redacted, lineNum, context, risk, confidence, remediation };
+}
+
+function redactMiddle(value, keepStart = 4, keepEnd = 4) {
+  if (value.length <= keepStart + keepEnd) return '****';
+  return value.substring(0, keepStart) + '****' + value.substring(value.length - keepEnd);
+}
+
+// ===== DETECTOR FUNCTIONS =====
+
+// Email Detection
+function detectEmails(text, lines, skipTest) {
+  const findings = [];
+  const re = /\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b/g;
+  const testDomains = ['test.com', 'example.com', 'example.org', 'placeholder.com', 'your-domain.com', 'domain.com'];
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const email = m[0];
+    const domain = email.split('@')[1].toLowerCase();
+    if (skipTest && testDomains.some(d => domain === d)) continue;
+    if (skipTest && isTestContext(text, m.index, m.index + email.length, true)) continue;
+    const lineNum = getLineNumber(text, m.index);
+    const ctx = getContext(text, m.index, m.index + email.length);
+    const parts = email.split('@');
+    const redacted = parts[0].substring(0, 2) + '***@' + parts[1];
+    findings.push(createFinding('Email Address', 'email', email, redacted, lineNum, ctx, 'medium', 'High',
+      'Anonymize or remove email addresses not required for this use case. Review data retention policy.'));
+  }
+  return findings;
+}
+
+// Phone Detection
+function detectPhones(text, lines, skipTest) {
+  const findings = [];
+  const patterns = [
+    /\+?1?[\s.-]?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/g,
+    /\+[1-9]\d{1,14}\b/g,
+    /\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b/g,
+  ];
+  const seen = new Set();
+  for (const re of patterns) {
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const phone = m[0].trim();
+      const digits = phone.replace(/\D/g, '');
+      if (digits.length < 10 || digits.length > 15) continue;
+      if (seen.has(m.index)) continue;
+      seen.add(m.index);
+      if (skipTest && isTestContext(text, m.index, m.index + phone.length, true)) continue;
+      const lineNum = getLineNumber(text, m.index);
+      const ctx = getContext(text, m.index, m.index + phone.length);
+      const redacted = phone.substring(0, 4) + '****' + phone.substring(phone.length - 2);
+      findings.push(createFinding('Phone Number', 'phone', phone, redacted, lineNum, ctx, 'medium', 'Medium',
+        'Minimize phone number exposure. Anonymize if not required for business purpose.'));
+    }
+  }
+  return findings;
+}
+
+// SSN Detection
+function detectSSN(text, lines, skipTest) {
+  const findings = [];
+  const re = /\b(?!000|666|9\d{2})\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const ssn = m[0];
+    if (skipTest && isTestContext(text, m.index, m.index + ssn.length, true)) continue;
+    const lineNum = getLineNumber(text, m.index);
+    const ctx = getContext(text, m.index, m.index + ssn.length);
+    const redacted = ssn.substring(0, 3) + '-**-****';
+    findings.push(createFinding('SSN (US)', 'ssn', ssn, redacted, lineNum, ctx, 'critical', 'High',
+      'DELETE IMMEDIATELY. Storing SSNs without legal necessity violates GDPR/CCPA. Contact your data protection officer.'));
+  }
+  return findings;
+}
+
+// IP Detection
+function detectIPs(text, lines, skipTest) {
+  const findings = [];
+  // IPv4
+  const re4 = /\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b/g;
+  let m;
+  while ((m = re4.exec(text)) !== null) {
+    const ip = m[0];
+    // Skip localhost and common non-sensitive
+    if (ip === '127.0.0.1' || ip === '0.0.0.0' || ip === '255.255.255.255') continue;
+    // Skip version numbers that look like IPs
+    if (skipTest && /^\d+\.\d+\.\d+\.\d+$/.test(ip) && parseInt(ip.split('.')[0]) > 200) continue;
+    const lineNum = getLineNumber(text, m.index);
+    const ctx = getContext(text, m.index, m.index + ip.length);
+    const parts = ip.split('.');
+    const isInternal = (parts[0]==='10') || (parts[0]==='172' && parseInt(parts[1])>=16 && parseInt(parts[1])<=31) || (parts[0]==='192' && parts[1]==='168');
+    const risk = isInternal ? 'high' : 'medium';
+    const redacted = parts[0] + '.' + parts[1] + '.***.' + '***';
+    findings.push(createFinding('IP Address', isInternal ? 'internal-ip' : 'public-ip', ip, redacted, lineNum, ctx, risk, 'High',
+      isInternal ? 'Internal IP exposed. Review if this should be in logs/files accessible externally.' : 'Public IP found. Assess if this reveals infrastructure topology.'));
+  }
+  // IPv6
+  const re6 = /\b(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b|\b(?:[0-9a-fA-F]{1,4}:)*::(?:[0-9a-fA-F]{1,4}:)*[0-9a-fA-F]{1,4}\b/g;
+  while ((m = re6.exec(text)) !== null) {
+    const ip = m[0];
+    const lineNum = getLineNumber(text, m.index);
+    const ctx = getContext(text, m.index, m.index + ip.length);
+    findings.push(createFinding('IPv6 Address', 'ipv6', ip, ip.substring(0,8)+'****', lineNum, ctx, 'medium', 'High',
+      'IPv6 address found. Verify if this is intentionally public.'));
+  }
+  return findings;
+}
+
+// MAC Address Detection
+function detectMAC(text, lines, skipTest) {
+  const findings = [];
+  const re = /\b(?:[0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}\b/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const mac = m[0];
+    const lineNum = getLineNumber(text, m.index);
+    const ctx = getContext(text, m.index, m.index + mac.length);
+    const redacted = mac.substring(0, 8) + ':**:**';
+    findings.push(createFinding('MAC Address', 'mac', mac, redacted, lineNum, ctx, 'low', 'High',
+      'MAC address can identify specific hardware. Remove from public-facing logs.'));
+  }
+  return findings;
+}
+
+// Luhn Algorithm
+function luhn(num) {
+  const digits = num.replace(/\D/g, '').split('').reverse().map(Number);
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) {
+    let d = digits[i];
+    if (i % 2 === 1) { d *= 2; if (d > 9) d -= 9; }
+    sum += d;
+  }
+  return sum % 10 === 0;
+}
+
+function detectCardIssuer(num) {
+  const n = num.replace(/\D/g, '');
+  if (/^4/.test(n)) return 'Visa';
+  if (/^5[1-5]/.test(n) || /^2[2-7]/.test(n)) return 'Mastercard';
+  if (/^3[47]/.test(n)) return 'Amex';
+  if (/^6(?:011|5)/.test(n)) return 'Discover';
+  if (/^3(?:0[0-5]|[68])/.test(n)) return 'Diners';
+  if (/^35/.test(n)) return 'JCB';
+  return 'Unknown';
+}
+
+// Credit Card Detection
+function detectCreditCards(text, lines, skipTest) {
+  const findings = [];
+  const re = /\b(?:4\d{3}|5[1-5]\d{2}|3[47]\d{2}|6(?:011|5\d{2}))[- ]?\d{4}[- ]?\d{4}[- ]?\d{3,4}\b/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const raw = m[0];
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length < 13 || digits.length > 19) continue;
+    if (!luhn(digits)) continue;
+    if (skipTest && isTestContext(text, m.index, m.index + raw.length, true)) continue;
+    const issuer = detectCardIssuer(digits);
+    const lineNum = getLineNumber(text, m.index);
+    const ctx = getContext(text, m.index, m.index + raw.length);
+    const redacted = digits.substring(0, 4) + '-****-****-' + digits.substring(digits.length - 4);
+    findings.push(createFinding('Credit Card (' + issuer + ')', 'credit-card', raw, redacted, lineNum, ctx, 'critical', 'High',
+      'Remove or encrypt per PCI DSS. Never store full PAN unencrypted. Contact security team immediately.'));
+  }
+  return findings;
+}
+
+// Bank Account Detection
+function detectBankAccounts(text, lines, skipTest) {
+  const findings = [];
+  const re = /\b(?:account|acct|bank\s+acc?(?:ount)?)\s*[:#=]?\s*(\d{6,17})\b/gi;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const num = m[1];
+    const lineNum = getLineNumber(text, m.index);
+    const ctx = getContext(text, m.index, m.index + m[0].length);
+    const redacted = num.substring(0, 3) + '****' + num.substring(num.length - 2);
+    findings.push(createFinding('Bank Account Number', 'bank-account', num, redacted, lineNum, ctx, 'critical', 'Medium',
+      'Bank account numbers must be encrypted at rest and in transit. Verify legal basis for storage.'));
+  }
+  return findings;
+}
+
+// Routing Number Detection
+function detectRoutingNumbers(text, lines, skipTest) {
+  const findings = [];
+  const re = /\b(?:routing|aba|rtn)\s*[:#=]?\s*(\d{9})\b/gi;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const num = m[1];
+    const lineNum = getLineNumber(text, m.index);
+    const ctx = getContext(text, m.index, m.index + m[0].length);
+    findings.push(createFinding('Routing Number (US)', 'routing', num, num.substring(0,3)+'***'+num.substring(6), lineNum, ctx, 'high', 'Medium',
+      'US bank routing number detected. Verify if combination with account number exists nearby.'));
+  }
+  return findings;
+}
+
+// IBAN Detection
+function detectIBAN(text, lines, skipTest) {
+  const findings = [];
+  const re = /\b([A-Z]{2}\d{2}[A-Z0-9]{4,30})\b/g;
+  const ibanCountries = ['GB','DE','FR','ES','IT','NL','BE','AT','CH','SE','NO','DK','FI','PL','PT','IE','LU','MT','CY','CZ','SK','HU','RO','BG','HR','SI','LT','LV','EE'];
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const potential = m[1];
+    if (!ibanCountries.includes(potential.substring(0, 2))) continue;
+    if (potential.length < 15 || potential.length > 34) continue;
+    // Basic check digit validation (mod 97)
+    if (!validateIBAN(potential)) continue;
+    const lineNum = getLineNumber(text, m.index);
+    const ctx = getContext(text, m.index, m.index + potential.length);
+    const redacted = potential.substring(0, 8) + '****' + potential.substring(potential.length - 4);
+    findings.push(createFinding('IBAN', 'iban', potential, redacted, lineNum, ctx, 'critical', 'High',
+      'IBAN found. Encrypt per PSD2 requirements. Verify storage complies with GDPR financial data rules.'));
+  }
+  return findings;
+}
+
+function validateIBAN(iban) {
+  const rearranged = iban.slice(4) + iban.slice(0, 4);
+  const numeric = rearranged.split('').map(c => {
+    const code = c.charCodeAt(0);
+    return code >= 65 && code <= 90 ? (code - 55).toString() : c;
+  }).join('');
+  let remainder = 0;
+  for (let i = 0; i < numeric.length; i++) {
+    remainder = (remainder * 10 + parseInt(numeric[i])) % 97;
+  }
+  return remainder === 1;
+}
+
+// API Key Detection
+function detectAPIKeys(text, lines, skipTest) {
+  const findings = [];
+  const patterns = [
+    { re: /\bsk_live_[a-zA-Z0-9]{20,}\b/g, name: 'Stripe Live Key', risk: 'critical', conf: 'High', rem: 'Rotate immediately via Stripe Dashboard. This is a live production key!' },
+    { re: /\bsk_test_[a-zA-Z0-9]{20,}\b/g, name: 'Stripe Test Key', risk: 'high', conf: 'High', rem: 'Remove test keys from production files and version control.' },
+    { re: /\bAKIA[0-9A-Z]{16}\b/g, name: 'AWS Access Key', risk: 'critical', conf: 'High', rem: 'Rotate via AWS IAM immediately. Check CloudTrail for unauthorized usage.' },
+    { re: /\bghp_[a-zA-Z0-9]{36}\b/g, name: 'GitHub Personal Token', risk: 'critical', conf: 'High', rem: 'Revoke at github.com/settings/tokens immediately.' },
+    { re: /\bSG\.[a-zA-Z0-9\-_]{22,}\.[a-zA-Z0-9\-_]{43,}\b/g, name: 'SendGrid API Key', risk: 'critical', conf: 'High', rem: 'Revoke at app.sendgrid.com/settings/api_keys.' },
+    { re: /\bAIzaSy[a-zA-Z0-9\-_]{33}\b/g, name: 'Google API Key', risk: 'critical', conf: 'High', rem: 'Restrict or rotate at console.cloud.google.com.' },
+    { re: /\b(?:api[_-]?key|apikey)\s*[=:]\s*["']?([a-zA-Z0-9\-_]{20,})["']?/gi, name: 'Generic API Key', risk: 'high', conf: 'Medium', rem: 'Rotate this API key and move to environment variables.' },
+    { re: /\bAWSSecretKey\s*=\s*([a-zA-Z0-9\/+]{40})\b/g, name: 'AWS Secret Key', risk: 'critical', conf: 'High', rem: 'Rotate via AWS IAM. Check for unauthorized usage in CloudTrail.' },
+  ];
+  for (const p of patterns) {
+    let m;
+    while ((m = p.re.exec(text)) !== null) {
+      const val = m[0];
+      if (skipTest && isTestContext(text, m.index, m.index + val.length, true)) { continue; }
+      const lineNum = getLineNumber(text, m.index);
+      const ctx = getContext(text, m.index, m.index + val.length, 20);
+      const redacted = val.substring(0, 6) + '****' + val.substring(val.length - 4);
+      findings.push(createFinding('API Key: ' + p.name, 'api-key', val, redacted, lineNum, ctx, p.risk, p.conf, p.rem));
+    }
+  }
+  return findings;
+}
+
+// Password Detection
+function detectPasswords(text, lines, skipTest) {
+  const findings = [];
+  const re = /(?:password|passwd|pwd|pass|secret)\s*[=:]\s*["']?([^\s"'\\]{6,})/gi;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const val = m[1];
+    // Skip obvious placeholders
+    if (skipTest && /^(your|example|change|placeholder|xxx+|\*+|<.+>|\$\{.+\}|%\w+%)$/i.test(val)) continue;
+    if (skipTest && isTestContext(text, m.index, m.index + m[0].length, true)) continue;
+    const lineNum = getLineNumber(text, m.index);
+    const ctx = getContext(text, m.index, m.index + m[0].length);
+    const redacted = '****' + val.substring(val.length - 2);
+    findings.push(createFinding('Hardcoded Password', 'password', val, redacted, lineNum, ctx, 'critical', 'High',
+      'Remove hardcoded passwords immediately. Use environment variables or a secrets manager (HashiCorp Vault, AWS Secrets Manager).'));
+  }
+  return findings;
+}
+
+// JWT Detection
+function detectJWT(text, lines, skipTest) {
+  const findings = [];
+  const re = /\beyJ[a-zA-Z0-9\-_]+\.eyJ[a-zA-Z0-9\-_]+\.[a-zA-Z0-9\-_]+\b/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const token = m[0];
+    // Validate: 3 parts
+    if (token.split('.').length !== 3) continue;
+    const lineNum = getLineNumber(text, m.index);
+    const ctx = getContext(text, m.index, m.index + token.length, 15);
+    const parts = token.split('.');
+    const redacted = parts[0] + '.' + parts[1].substring(0,8) + '****.' + '****';
+    findings.push(createFinding('JWT Token', 'jwt', token, redacted, lineNum, ctx, 'high', 'High',
+      'Assume this JWT is compromised. Invalidate all active sessions. Rotate signing secrets.'));
+  }
+  return findings;
+}
+
+// Private Key Detection
+function detectPrivateKeys(text, lines, skipTest) {
+  const findings = [];
+  const re = /-----BEGIN\s+(?:RSA|EC|DSA|OPENSSH|PGP)?\s*PRIVATE KEY-----[\s\S]*?-----END\s+(?:RSA|EC|DSA|OPENSSH|PGP)?\s*PRIVATE KEY-----/gi;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const key = m[0];
+    const lineNum = getLineNumber(text, m.index);
+    const ctx = { before: '...', match: '-----BEGIN PRIVATE KEY-----', after: '...' };
+    findings.push(createFinding('Private Key (PEM)', 'private-key', '[PRIVATE KEY BLOCK]', '[REDACTED PRIVATE KEY]', lineNum, ctx, 'critical', 'High',
+      'CRITICAL: Generate a new key pair immediately. Revoke and replace all certificates using this key. Treat as fully compromised.'));
+  }
+  return findings;
+}
+
+// Database URL Detection
+function detectDatabaseURLs(text, lines, skipTest) {
+  const findings = [];
+  const re = /\b((?:postgresql|postgres|mysql|mongodb|redis|mssql|sqlite):\/\/[^\s"'`]+)/gi;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const url = m[1];
+    if (skipTest && isTestContext(text, m.index, m.index + url.length, true)) continue;
+    const lineNum = getLineNumber(text, m.index);
+    const ctx = getContext(text, m.index, m.index + url.length, 10);
+    // Redact credentials in URL
+    const redacted = url.replace(/:\/\/([^:@]+):([^@]+)@/, '://$1:****@');
+    findings.push(createFinding('Database Connection String', 'database-url', url, redacted, lineNum, ctx, 'critical', 'High',
+      'Database URL with credentials found. Rotate credentials immediately. Use environment variables or secrets manager. Check for unauthorized access.'));
+  }
+  return findings;
+}
+
+// Passport Number Detection
+function detectPassports(text, lines, skipTest) {
+  const findings = [];
+  const re = /\b(?:passport\s*(?:no|number|#)?\s*[:#=]?\s*)?([A-Z]{1,2}\d{6,9})\b/gi;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const val = m[1];
+    // Must be in passport context or match 2 letters + 7 digits exactly
+    const isPassportContext = /passport/i.test(text.substring(Math.max(0,m.index-30), m.index));
+    const isPassportFormat = /^[A-Z]{2}\d{7}$/.test(val);
+    if (!isPassportContext && !isPassportFormat) continue;
+    if (skipTest && isTestContext(text, m.index, m.index + val.length, true)) continue;
+    const lineNum = getLineNumber(text, m.index);
+    const ctx = getContext(text, m.index, m.index + val.length);
+    const redacted = val.substring(0, 3) + '****';
+    findings.push(createFinding('Passport Number', 'passport', val, redacted, lineNum, ctx, 'high', 'Medium',
+      'Passport numbers are sensitive PII. Encrypt and minimize. Verify legal basis under GDPR for storing travel documents.'));
+  }
+  return findings;
+}
+
+// Medical ID Detection
+function detectMedicalIDs(text, lines, skipTest) {
+  const findings = [];
+  const re = /\b(?:MRN|Medical Record|Patient\s*ID|Health\s*ID|Insurance\s*ID|HIC)\s*[:#=\-]?\s*([A-Z0-9\-]{5,20})/gi;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const val = m[1];
+    const lineNum = getLineNumber(text, m.index);
+    const ctx = getContext(text, m.index, m.index + m[0].length);
+    const redacted = val.substring(0, 3) + '****';
+    findings.push(createFinding('Medical/Health ID', 'medical-id', val, redacted, lineNum, ctx, 'critical', 'High',
+      'Health identifiers are special category data under GDPR Article 9 and regulated under HIPAA. Immediate review required.'));
+  }
+  return findings;
+}
+
+// Internal IP Detection (separate from main IP scan to allow independent toggle)
+function detectInternalIPs(text, lines, skipTest) {
+  return []; // Covered in detectIPs with isInternal flag — avoided double reporting
+}
+
+// File Path Detection
+function detectFilePaths(text, lines, skipTest) {
+  const findings = [];
+  const patterns = [
+    { re: /\b(C:\\(?:Windows|Users|Program Files)[\\A-Za-z0-9 \-_.]+)/g, name: 'Windows Path', risk: 'medium' },
+    { re: /\b(\/etc\/(?:passwd|shadow|hosts|ssh\/[^\s]+))\b/g, name: 'Sensitive Unix Path', risk: 'high' },
+    { re: /\b(\/(?:home|root|var|tmp|usr)\/[A-Za-z0-9\/_.\-]+)\b/g, name: 'Unix File Path', risk: 'low' },
+  ];
+  for (const p of patterns) {
+    let m;
+    while ((m = p.re.exec(text)) !== null) {
+      const val = m[1];
+      const lineNum = getLineNumber(text, m.index);
+      const ctx = getContext(text, m.index, m.index + val.length);
+      findings.push(createFinding('File Path: ' + p.name, 'file-path', val, val, lineNum, ctx, p.risk, 'Medium',
+        'System file paths reveal internal structure. Remove from logs and public-facing documents.'));
+    }
+  }
+  return findings;
+}
+
+// ===== RESULTS DISPLAY =====
+function displayResults(findings, fileName, totalLines, totalChars) {
+  document.getElementById('results-empty').style.display = 'none';
+  document.getElementById('results-content').style.display = 'block';
+
+  // Stats
+  const bySeverity = { critical: 0, high: 0, medium: 0, low: 0 };
+  const byCategory = {};
+  findings.forEach(f => {
+    bySeverity[f.risk] = (bySeverity[f.risk] || 0) + 1;
+    byCategory[f.category] = (byCategory[f.category] || 0) + 1;
+  });
+
+  document.getElementById('stat-total').textContent = findings.length;
+  document.getElementById('stat-critical').textContent = bySeverity.critical || 0;
+  document.getElementById('stat-high').textContent = bySeverity.high || 0;
+  document.getElementById('stat-medium').textContent = bySeverity.medium || 0;
+  document.getElementById('stat-low').textContent = bySeverity.low || 0;
+
+  const catEl = document.getElementById('category-stats');
+  catEl.innerHTML = Object.entries(byCategory).map(([cat, count]) =>
+    `<div class="cat-pill">${cat} <span class="count">${count}</span></div>`
+  ).join('');
+
+  // Scan meta
+  document.getElementById('scan-meta').innerHTML =
+    `📄 <strong>${fileName}</strong> · ${totalLines.toLocaleString()} lines · ${totalChars.toLocaleString()} chars · Scanned ${new Date().toLocaleString()}`;
+
+  const badge = document.getElementById('results-badge');
+  if (findings.length > 0) {
+    badge.style.display = 'inline-flex';
+    badge.textContent = findings.length + ' findings';
+    badge.className = 'risk-badge risk-' + (bySeverity.critical > 0 ? 'critical' : bySeverity.high > 0 ? 'high' : 'medium');
+  } else {
+    badge.style.display = 'none';
+  }
+
+  if (findings.length === 0) {
+    document.getElementById('no-findings-msg').style.display = 'block';
+  } else {
+    document.getElementById('no-findings-msg').style.display = 'none';
+  }
+
+  // Accordion
+  buildAccordion(findings);
+  // Table
+  buildTable(findings);
+  // Redact
+  buildRedactView(findings);
+  // Remediation
+  buildRemediation(findings);
+
+  // Announce for screen readers
+  const announce = document.createElement('div');
+  announce.setAttribute('aria-live', 'assertive');
+  announce.setAttribute('class', 'sr-only');
+  announce.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)';
+  announce.textContent = `Scan complete. Found ${findings.length} potential sensitive data exposures.`;
+  document.body.appendChild(announce);
+  setTimeout(() => announce.remove(), 3000);
+}
+
+function buildAccordion(findings) {
+  const container = document.getElementById('findings-accordion');
+  container.innerHTML = '';
+
+  if (findings.length === 0) {
+    container.innerHTML = '<div class="no-findings"><div class="no-findings-icon">✅</div><h3>No Findings</h3><p>No sensitive data patterns detected in the scanned content.</p></div>';
+    return;
+  }
+
+  const byCategory = {};
+  findings.forEach(f => {
+    if (!byCategory[f.category]) byCategory[f.category] = [];
+    byCategory[f.category].push(f);
+  });
+
+  const catIcons = { PII: '👤', Financial: '💳', Secrets: '🔑', Health: '🏥', System: '🖥️' };
+  const catRisks = { PII: 'medium', Financial: 'critical', Secrets: 'critical', Health: 'critical', System: 'medium' };
+
+  Object.entries(byCategory).forEach(([cat, items], idx) => {
+    const item = document.createElement('div');
+    item.className = 'accordion-item';
+    const domId = 'acc-body-' + cat.replace(/\s+/g, '-');
+    item.innerHTML = `
+      <div class="accordion-header" onclick="toggleAccordion(this, '${domId}')" role="button" aria-expanded="false" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()">
+        <span class="accordion-icon">${catIcons[cat] || '📌'}</span>
+        <span class="accordion-title">${cat}</span>
+        <span class="accordion-count risk-badge risk-${catRisks[cat] || 'medium'}">${items.length}</span>
+        <span class="accordion-chevron">▼</span>
+      </div>
+      <div class="accordion-body" id="${domId}">
+        ${items.map(f => buildFindingCard(f)).join('')}
+      </div>`;
+    container.appendChild(item);
+    // Open first accordion by default
+    if (idx === 0) {
+      const header = item.querySelector('.accordion-header');
+      const body = item.querySelector('.accordion-body');
+      header.classList.add('open');
+      body.classList.add('open');
+      header.setAttribute('aria-expanded', 'true');
+    }
+  });
+}
+
+function toggleAccordion(header, bodyId) {
+  const body = document.getElementById(bodyId);
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  header.classList.toggle('open', !isOpen);
+  header.setAttribute('aria-expanded', !isOpen);
+}
+
+function buildFindingCard(f) {
+  const ctx = f.context;
+  const ctxStr = ctx ? escHtml(ctx.before) + '<mark>' + escHtml(ctx.match || '') + '</mark>' + escHtml(ctx.after) : '';
+  return `
+    <div class="finding-item" id="finding-${f.id}">
+      <input type="checkbox" class="finding-check" id="chk-${f.id}" checked style="position:absolute;top:0.75rem;right:0.75rem;" aria-label="Select finding ${f.type} for redaction">
+      <div class="finding-header">
+        <span class="finding-type">${escHtml(f.type)}</span>
+        <span class="finding-line">Line ${f.lineNum}</span>
+        <span class="risk-badge risk-${f.risk}">${f.risk.toUpperCase()}</span>
+        <span class="conf-badge">${f.confidence}</span>
+      </div>
+      <div class="finding-value">🔍 ${escHtml(f.redacted)}</div>
+      <div class="finding-context">${ctxStr}</div>
+      <div class="finding-remediation">💡 ${escHtml(f.remediation)}</div>
+    </div>`;
+}
+
+function buildTable(findings) {
+  const tbody = document.getElementById('table-body');
+  if (findings.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:2rem;">No findings to display</td></tr>';
+    return;
+  }
+  tbody.innerHTML = findings.map(f => `
+    <tr>
+      <td class="mono" style="white-space:nowrap;">${f.lineNum}</td>
+      <td>${escHtml(f.type)}</td>
+      <td class="mono" style="max-width:200px;word-break:break-all;">${escHtml(f.redacted)}</td>
+      <td><span class="risk-badge risk-${f.risk}">${f.risk.toUpperCase()}</span></td>
+      <td><span class="conf-badge">${f.confidence}</span></td>
+      <td style="font-size:0.75rem;max-width:200px;">${escHtml(f.remediation.substring(0, 80))}...</td>
+    </tr>`).join('');
+}
+
+function buildRedactView(findings) {
+  // Build checklist
+  const list = document.getElementById('redact-checklist');
+  list.innerHTML = findings.map(f =>
+    `<label style="display:flex;align-items:center;gap:0.5rem;padding:0.25rem;font-size:0.78rem;cursor:pointer;">
+      <input type="checkbox" class="redact-chk" data-id="${f.id}" checked onchange="updateRedactPreview()" style="accent-color:var(--accent);">
+      <span class="risk-badge risk-${f.risk}" style="font-size:0.65rem;">${f.risk.toUpperCase()}</span>
+      <span>${escHtml(f.type)}</span> <span style="color:var(--text3);">Line ${f.lineNum}</span>
+    </label>`
+  ).join('');
+  updateRedactPreview();
+}
+
+function updateRedactPreview() {
+  const checked = document.getElementById('redact-toggle').checked;
+  const selected = new Set(
+    Array.from(document.querySelectorAll('.redact-chk:checked')).map(el => el.dataset.id)
+  );
+  let preview = currentText;
+  if (checked) {
+    // Apply redactions to text (reverse order to preserve indices)
+    const toRedact = scanResults.filter(f => selected.has(f.id)).sort((a,b) => b.lineNum - a.lineNum);
+    // Simple: replace values in text
+    toRedact.forEach(f => {
+      if (f.type.includes('Private Key')) {
+        preview = preview.replace(/-----BEGIN[\s\S]*?-----END[^\-]*-----/gi, '[REDACTED PRIVATE KEY]');
+      } else if (f.value && f.value !== '[PRIVATE KEY BLOCK]') {
+        preview = preview.split(f.value).join('[REDACTED:' + f.type.split('(')[0].trim().toUpperCase().replace(/\s+/g,'_') + ']');
+      }
+    });
+  }
+  const previewEl = document.getElementById('redact-preview');
+  previewEl.textContent = preview.substring(0, 5000) + (preview.length > 5000 ? '\n\n... (preview truncated at 5000 chars)' : '');
+}
+
+function toggleRedactView() {
+  updateRedactPreview();
+}
+
+function selectAllRedact() {
+  document.querySelectorAll('.redact-chk').forEach(c => c.checked = true);
+  updateRedactPreview();
+}
+function selectNoneRedact() {
+  document.querySelectorAll('.redact-chk').forEach(c => c.checked = false);
+  updateRedactPreview();
+}
+
+function downloadRedacted() {
+  const selected = new Set(
+    Array.from(document.querySelectorAll('.redact-chk:checked')).map(el => el.dataset.id)
+  );
+  let output = currentText;
+  const toRedact = scanResults.filter(f => selected.has(f.id));
+  toRedact.forEach(f => {
+    if (f.type.includes('Private Key')) {
+      output = output.replace(/-----BEGIN[\s\S]*?-----END[^\-]*-----/gi, '[REDACTED PRIVATE KEY]');
+    } else if (f.value && f.value !== '[PRIVATE KEY BLOCK]') {
+      output = output.split(f.value).join('[REDACTED:' + f.type.split('(')[0].trim().toUpperCase().replace(/\s+/g,'_') + ']');
+    }
+  });
+  const fileName = (currentFile ? currentFile.name.replace(/\.[^.]+$/, '') : 'scan') + '.redacted.txt';
+  downloadFile(output, fileName, 'text/plain');
+}
+
+function buildRemediation(findings) {
+  const card = document.getElementById('remediation-card');
+  const list = document.getElementById('remediation-list');
+  if (findings.length === 0) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+
+  // Unique remediation actions
+  const seen = new Set();
+  const items = [];
+  findings.forEach(f => {
+    const key = f.subtype + '-' + f.risk;
+    if (!seen.has(key)) {
+      seen.add(key);
+      items.push(f);
+    }
+  });
+
+  const riskEmoji = { critical: '🚨', high: '⚠️', medium: '🔔', low: 'ℹ️' };
+  list.innerHTML = items.slice(0, 15).map(f => `
+    <li>
+      <span class="rem-icon">${riskEmoji[f.risk] || '⚠️'}</span>
+      <div>
+        <div class="rem-action">${escHtml(f.type)}</div>
+        <div class="rem-detail">${escHtml(f.remediation)}</div>
+      </div>
+    </li>`).join('');
+}
+
+// ===== EXPORT FUNCTIONS =====
+function exportCopy() {
+  if (!scanResults.length && currentText === '') {
+    showExportStatus('No scan results to copy.', 'warn');
+    return;
+  }
+  const report = generateTextReport();
+  navigator.clipboard.writeText(report).then(() => {
+    showExportStatus('✅ Report copied to clipboard!', 'success');
+  }).catch(() => {
+    // Fallback
+    const ta = document.createElement('textarea');
+    ta.value = report; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+    document.body.removeChild(ta);
+    showExportStatus('✅ Report copied to clipboard!', 'success');
+  });
+}
+
+function generateTextReport() {
+  const ts = new Date().toISOString();
+  let r = `DataShield Scanner Report\n${'='.repeat(50)}\n`;
+  r += `Generated: ${ts}\nTotal Findings: ${scanResults.length}\n\n`;
+  const bySev = { critical: 0, high: 0, medium: 0, low: 0 };
+  scanResults.forEach(f => bySev[f.risk]++);
+  r += `SEVERITY SUMMARY\n${'─'.repeat(30)}\n`;
+  r += `Critical: ${bySev.critical} | High: ${bySev.high} | Medium: ${bySev.medium} | Low: ${bySev.low}\n\n`;
+  r += `FINDINGS\n${'─'.repeat(30)}\n`;
+  scanResults.forEach((f, i) => {
+    r += `\n[${i+1}] ${f.type}\n`;
+    r += `    Line: ${f.lineNum} | Risk: ${f.risk.toUpperCase()} | Confidence: ${f.confidence}\n`;
+    r += `    Redacted: ${f.redacted}\n`;
+    r += `    Action: ${f.remediation}\n`;
+  });
+  r += `\n${'='.repeat(50)}\nREMEDIATION CHECKLIST\n${'─'.repeat(30)}\n`;
+  const seen = new Set();
+  scanResults.forEach(f => {
+    if (!seen.has(f.subtype)) { seen.add(f.subtype); r += `[ ] ${f.type}: ${f.remediation}\n`; }
+  });
+  r += `\n⚠️ All processing performed locally. No data was transmitted.`;
+  return r;
+}
+
+function exportCSV() {
+  if (!scanResults.length) { showExportStatus('No scan results to export.', 'warn'); return; }
+  const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const header = 'Line,Type,Redacted Value,Risk,Confidence,Recommendation\n';
+  const rows = scanResults.map(f =>
+    [f.lineNum, f.type, f.redacted, f.risk.toUpperCase(), f.confidence, f.remediation]
+    .map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')
+  ).join('\n');
+  downloadFile(header + rows, `scan_report_${ts.replace('T','_')}.csv`, 'text/csv');
+  showExportStatus('✅ CSV exported!', 'success');
+}
+
+function exportJSON() {
+  if (!scanResults.length) { showExportStatus('No scan results to export.', 'warn'); return; }
+  const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const data = {
+    meta: { tool: 'DataShield Scanner', version: '1.0', scanDate: new Date().toISOString(), fileName: currentFile ? currentFile.name : 'pasted-text', totalLines: sourceLines.length, totalChars: currentText.length, totalFindings: scanResults.length },
+    findings: scanResults.map(f => ({ id: f.id, lineNumber: f.lineNum, type: f.type, subtype: f.subtype, redactedValue: f.redacted, risk: f.risk, confidence: f.confidence, category: f.category, remediation: f.remediation }))
+  };
+  downloadFile(JSON.stringify(data, null, 2), `scan_report_${ts.replace('T','_')}.json`, 'application/json');
+  showExportStatus('✅ JSON exported!', 'success');
+}
+
+function downloadFile(content, fileName, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = fileName;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function showExportStatus(msg, type) {
+  const el = document.getElementById('export-status');
+  el.textContent = msg;
+  el.className = 'alert alert-' + type;
+  el.style.display = 'flex';
+  setTimeout(() => { el.style.display = 'none'; }, 3000);
+}
+
+// ===== UTILITY =====
+function escHtml(str) {
+  if (!str) return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function clearAll() {
+  currentFile = null;
+  currentText = '';
+  scanResults = [];
+  sourceLines = [];
+  document.getElementById('file-input').value = '';
+  document.getElementById('paste-area').value = '';
+  document.getElementById('char-count').textContent = '0 chars';
+  document.getElementById('file-info').classList.remove('show');
+  document.getElementById('file-preview-wrapper').classList.remove('show');
+  document.getElementById('file-size-warning').style.display = 'none';
+  document.getElementById('paste-warning').style.display = 'none';
+  document.getElementById('results-empty').style.display = 'block';
+  document.getElementById('results-content').style.display = 'none';
+  document.getElementById('results-badge').style.display = 'none';
+  document.getElementById('remediation-card').style.display = 'none';
+  sessionStorage.removeItem('ds-results');
+}
+
+function showAlert(msg, type) {
+  const existing = document.getElementById('global-alert');
+  if (existing) existing.remove();
+  const el = document.createElement('div');
+  el.id = 'global-alert';
+  el.className = 'alert alert-' + type;
+  el.style.cssText = 'position:fixed;bottom:1.5rem;right:1.5rem;z-index:500;max-width:400px;box-shadow:var(--shadow-lg);animation:fadeIn 0.3s ease;';
+  el.innerHTML = `<span>${msg}</span><button onclick="this.parentElement.remove()" style="background:none;border:none;margin-left:auto;cursor:pointer;font-size:1rem;color:inherit;">✕</button>`;
+  document.body.appendChild(el);
+  setTimeout(() => el && el.remove(), 5000);
+}
+
+// Restore session results if available
+function restoreSession() {
+  const saved = sessionStorage.getItem('ds-results');
+  if (saved) {
+    try {
+      const data = JSON.parse(saved);
+      scanResults = data.findings || [];
+      if (scanResults.length > 0) {
+        displayResults(scanResults, data.fileName, data.totalLines, data.chars);
+      }
+    } catch(e) { /* ignore */ }
+  }
+}
+
+// ===== INIT =====
+initTheme();
+checkConsent();
+restoreSession();
+
+// Drop zone keyboard support
+document.getElementById('drop-zone').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' || e.key === ' ') {
+    document.getElementById('file-input').click();
+  }
+});
+
+// Export card keyboard support
+document.querySelectorAll('.export-card').forEach(card => {
+  card.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') card.click();
+  });
+});
+
+console.log('%c🛡️ DataShield Scanner', 'font-size:18px;font-weight:bold;color:#2563eb;');
+console.log('%cAll scanning is 100% local. No data transmitted. Verify: Network tab shows 0 requests during scan.', 'color:#388e3c;');
+</script>
+</body>
+</html>
